@@ -1,0 +1,322 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Comparador CARFAX por VIN</title>
+  <style>
+    :root {
+      --bg:#0f172a; /* slate-900 */
+      --card:#111827; /* gray-900 */
+      --muted:#94a3b8; /* slate-400 */
+      --text:#e5e7eb; /* gray-200 */
+      --accent:#22c55e; /* green-500 */
+      --accent2:#38bdf8; /* sky-400 */
+      --danger:#ef4444; /* red-500 */
+      --warning:#f59e0b; /* amber-500 */
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Ubuntu, Cantarell, Noto Sans, Arial, "Apple Color Emoji","Segoe UI Emoji";
+      background: radial-gradient(1200px 800px at 10% 10%, #0b1220, var(--bg));
+      color:var(--text);
+      line-height:1.5;
+    }
+    .wrap{
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 32px 20px 48px;
+    }
+    header{
+      display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;
+      margin-bottom:24px;
+    }
+    h1{
+      font-size: clamp(22px, 3.5vw, 34px);
+      margin:0;
+      letter-spacing:0.3px;
+    }
+    .card{
+      background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+      border:1px solid rgba(148,163,184,.2);
+      border-radius:14px;
+      padding:20px;
+      box-shadow: 0 10px 30px rgba(0,0,0,.25);
+    }
+    label{display:block; font-weight:600; margin-bottom:6px}
+    input, select{
+      width:100%;
+      border-radius:10px;
+      border:1px solid rgba(148,163,184,.25);
+      padding:12px 14px;
+      background:#0b1220;
+      color:var(--text);
+      outline:none;
+    }
+    .row{display:grid; grid-template-columns: 1fr; gap:14px}
+    @media (min-width:720px){ .row{ grid-template-columns: 2fr 1fr 1fr } }
+    .btns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:14px }
+    button, .linkbtn{
+      appearance:none;
+      border:none;
+      border-radius:12px;
+      padding:12px 16px;
+      color:#081015;
+      background: var(--accent);
+      font-weight:700;
+      cursor:pointer;
+      transition: transform .04s ease, box-shadow .2s ease, opacity .2s ease;
+      box-shadow: 0 8px 22px rgba(34,197,94,.25);
+      text-decoration:none;
+      display:inline-flex; align-items:center; gap:8px;
+    }
+    button.secondary, .linkbtn.secondary{
+      background: var(--accent2);
+      box-shadow: 0 8px 22px rgba(56,189,248,.25);
+    }
+    button.warn{ background: var(--warning); box-shadow: 0 8px 22px rgba(245,158,11,.25); }
+    button:disabled{ opacity:.6; cursor:not-allowed }
+    .small{ font-size:12px; color:var(--muted) }
+    .result{
+      margin-top:16px;
+      display:grid; gap:10px;
+      grid-template-columns: 1fr;
+    }
+    .kv{ display:grid; grid-template-columns: 140px 1fr; gap:8px; font-size:14px; }
+    .badge{
+      display:inline-flex; align-items:center; gap:6px;
+      font-size:12px; font-weight:700; letter-spacing:.2px;
+      padding:6px 10px; border-radius:999px; border:1px solid rgba(148,163,184,.2);
+      color:#bfe3f7; background: rgba(56,189,248,.1);
+    }
+    .error{ color: var(--danger); font-weight:700; }
+    footer{ margin-top:28px; color:var(--muted); font-size:12px }
+    code{ background:#0b1220; padding:2px 6px; border-radius:6px; border:1px solid rgba(148,163,184,.25) }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Comparar precios en CARFAX a partir de un <span class="badge" title="Vehicle Identification Number">VIN</span></h1>
+      <div class="small">Hecho para vendedores que necesitan rapidez y consistencia.</div>
+    </header>
+
+    <div class="card">
+      <div class="row">
+        <div>
+          <label for="vin">VIN (17 caracteres)</label>
+          <input id="vin" minlength="17" maxlength="17" placeholder="Ej: 5YJ3E1EA7JF000000" autocomplete="off" spellcheck="false">
+        </div>
+        <div>
+          <label for="miles">Millaje (opcional)</label>
+          <input id="miles" type="number" min="0" step="1" placeholder="Ej: 42,350">
+        </div>
+        <div>
+          <label for="zip">ZIP (opcional)</label>
+          <input id="zip" type="text" inputmode="numeric" pattern="\\d{5}" placeholder="Ej: 34110">
+        </div>
+      </div>
+
+      <div class="btns">
+        <button id="go"><span>Buscar similares en CARFAX</span></button>
+        <button id="openTrim" class="secondary" title="Usa Trim/Serie si está disponible" disabled>Abrir por Trim (si aplica)</button>
+        <button id="value" class="warn" title="Abrir CARFAX Value del VIN">Abrir CARFAX Value</button>
+      </div>
+      <div id="msg" class="small" style="margin-top:8px"></div>
+
+      <div id="result" class="result" style="display:none">
+        <div class="kv"><div><strong>Año</strong></div><div id="rYear">–</div></div>
+        <div class="kv"><div><strong>Marca</strong></div><div id="rMake">–</div></div>
+        <div class="kv"><div><strong>Modelo</strong></div><div id="rModel">–</div></div>
+        <div class="kv"><div><strong>Trim/Serie</strong></div><div id="rTrim">–</div></div>
+        <div class="kv"><div><strong>Rango millas</strong></div><div id="rBand">–</div></div>
+        <div class="kv"><div><strong>Enlaces abiertos</strong></div><div id="rLinks">–</div></div>
+      </div>
+    </div>
+
+    <footer>
+      <p>
+        Esta app usa el <strong>API pública de NHTSA vPIC</strong> para decodificar VIN, luego construye enlaces a listados <strong>CARFAX</strong> por Año/Marca/Modelo
+        y (si existe) por Trim/Serie. Si CARFAX cambia su estructura de URL, siempre abriremos la búsqueda general como respaldo. 
+      </p>
+      <p>Consejo: guarda este archivo y súbelo a <em>GitHub Pages</em> o <em>Vercel</em> como sitio estático. Funciona 100% en el navegador.</p>
+    </footer>
+  </div>
+
+<script>
+(function(){
+  const q = (s)=>document.querySelector(s);
+  const vinInput = q('#vin');
+  const milesInput = q('#miles');
+  const zipInput = q('#zip');
+  const goBtn = q('#go');
+  const trimBtn = q('#openTrim');
+  const valueBtn = q('#value');
+  const msg = q('#msg');
+  const result = {
+    box: q('#result'),
+    year: q('#rYear'),
+    make: q('#rMake'),
+    model: q('#rModel'),
+    trim: q('#rTrim'),
+    band: q('#rBand'),
+    links: q('#rLinks')
+  };
+
+  function titleCase(s){
+    if(!s) return '';
+    return s.toString()
+      .toLowerCase()
+      .split(/[\s\-\/]+/)
+      .map(w=>w? w[0].toUpperCase()+w.slice(1) : '')
+      .join('-')
+      .replace(/-+/g,'-');
+  }
+  function slugify(s){
+    if(!s) return '';
+    return s.toString()
+      .replace(/&/g,'and')
+      .replace(/[^A-Za-z0-9]+/g,'-')
+      .replace(/-+/g,'-')
+      .replace(/^-|-$/g,'');
+  }
+  function isValidVIN(v){
+    return /^[A-HJ-NPR-Z0-9]{17}$/.test(v);
+  }
+  function buildCarfaxPaths({year, make, model, trim}){
+    const y = String(year).trim();
+    const mk = titleCase(make);
+    const md = titleCase(model);
+    const tr = titleCase(trim || '');
+    const base = `https://www.carfax.com`;
+    const ymmpath = `/Used-${y}-${mk}-${md}`;
+    const trimpath = tr ? `${ymmpath}-${tr}` : '';
+    return { base, ymmpath, trimpath };
+  }
+  function buildCarfaxURLs({year, make, model, trim}){
+    const {base, ymmpath, trimpath} = buildCarfaxPaths({year, make, model, trim});
+    return {
+      ymm: `${base}${ymmpath}`,
+      ymmTrim: trimpath ? `${base}${trimpath}` : null,
+      carsForSale: `${base}/cars-for-sale`
+    };
+  }
+  function buildGoogleFallback({year, make, model, miles}){
+    // Fallback query on Google restricted to carfax.com
+    const mm = miles ? ` "${Math.round(miles).toLocaleString()} miles"` : '';
+    const q = encodeURIComponent(`${year} ${make} ${model}${mm} site:carfax.com`);
+    return `https://www.google.com/search?q=${q}`;
+  }
+  function computeBands(miles){
+    if(!miles || isNaN(+miles) || +miles<=0) return null;
+    const m = +miles;
+    const lo = Math.max(0, Math.floor(m * 0.9));
+    const hi = Math.ceil(m * 1.1);
+    const lo5 = Math.max(0, m - 5000);
+    const hi5 = m + 5000;
+    return {
+      pct10: [lo, hi],
+      plusMinus5k: [lo5, hi5]
+    };
+  }
+  async function decodeVIN(vin){
+    const url = `https://vpic.nhtsa.dot.gov/api/vehicles/DecodeVinValuesExtended/${encodeURIComponent(vin)}?format=json`;
+    const res = await fetch(url);
+    if(!res.ok) throw new Error('No se pudo decodificar el VIN.');
+    const data = await res.json();
+    const row = data && data.Results && data.Results[0] ? data.Results[0] : null;
+    if(!row) throw new Error('Respuesta de VIN inválida.');
+    const year = row.ModelYear || row.ModelYearFrom || '';
+    const make = row.Make || '';
+    const model = row.Model || row.Series || '';
+    // Prefer Trim; fall back to Series if Trim empty but Series looks like a trim (e.g., SE, LE, XLE, TRD)
+    let trim = row.Trim || '';
+    const series = row.Series || '';
+    if(!trim && series && /^[A-Za-z0-9][A-Za-z0-9\s\-]{1,12}$/.test(series)) {
+      // Avoid using full phrases as trim (e.g., "Camry Hybrid"). If series repeats the model name, skip.
+      const normalizedModel = model.toLowerCase().replace(/\s+/g,'');
+      const normalizedSeries = series.toLowerCase().replace(/\s+/g,'');
+      if(!normalizedSeries.includes(normalizedModel)) trim = series;
+    }
+    return { year, make, model, trim };
+  }
+
+  async function handle(goTrim=false){
+    msg.textContent = '';
+    result.box.style.display = 'none';
+    const vin = vinInput.value.toUpperCase().trim();
+    if(!isValidVIN(vin)){
+      msg.innerHTML = `<span class="error">VIN inválido.</span> Debe tener 17 caracteres y no incluir I, O o Q.`;
+      return;
+    }
+    goBtn.disabled = true; trimBtn.disabled = true;
+    try{
+      msg.textContent = 'Decodificando VIN…';
+      const {year, make, model, trim} = await decodeVIN(vin);
+      if(!year || !make || !model) throw new Error('No se pudo obtener Año/Marca/Modelo del VIN.');
+      const miles = milesInput.value ? parseInt(String(milesInput.value).replace(/[^0-9]/g,''),10) : null;
+      const bands = computeBands(miles);
+      const urls = buildCarfaxURLs({year, make, model, trim});
+      const opened = [];
+
+      // 1) Y/M/M (siempre)
+      opened.push(window.open(urls.ymm, '_blank'));
+
+      // 2) Y/M/M/Trim (opcional o si el usuario eligió el botón de Trim)
+      if((goTrim || !opened[0]) && urls.ymmTrim){
+        opened.push(window.open(urls.ymmTrim, '_blank'));
+      } else if (urls.ymmTrim && goTrim){
+        opened.push(window.open(urls.ymmTrim, '_blank'));
+      }
+
+      // 3) Fallback Google (por si CARFAX cambia rutas) con millaje
+      const gq = buildGoogleFallback({year, make, model, miles});
+      opened.push(window.open(gq, '_blank'));
+
+      // 4) Página general de Carfax (último recurso)
+      opened.push(window.open(urls.carsForSale, '_blank'));
+
+      // Reporte en UI
+      result.year.textContent = year;
+      result.make.textContent = make;
+      result.model.textContent = model;
+      result.trim.textContent = trim || '—';
+      if(bands){
+        result.band.textContent = `±10%: ${bands.pct10[0].toLocaleString()} – ${bands.pct10[1].toLocaleString()}  |  ±5k: ${bands.plusMinus5k[0].toLocaleString()} – ${bands.plusMinus5k[1].toLocaleString()} millas`;
+      } else {
+        result.band.textContent = 'Sin millaje (se puede ajustar en el filtro dentro de CARFAX)';
+      }
+      const linksText = [urls.ymm, urls.ymmTrim, gq, urls.carsForSale].filter(Boolean).join('  •  ');
+      result.links.textContent = linksText;
+      result.box.style.display = 'grid';
+      msg.innerHTML = `Listo. Ajusta el filtro de <strong>Millas</strong> en CARFAX según el rango sugerido.`;
+      trimBtn.disabled = !urls.ymmTrim;
+    } catch(err){
+      console.error(err);
+      msg.innerHTML = `<span class="error">Error:</span> ${err.message || err}`;
+    } finally {
+      goBtn.disabled = false;
+    }
+  }
+
+  goBtn.addEventListener('click', ()=>handle(false));
+  trimBtn.addEventListener('click', ()=>handle(true));
+  valueBtn.addEventListener('click', ()=>{
+    const vin = vinInput.value.toUpperCase().trim();
+    if(!isValidVIN(vin)){
+      msg.innerHTML = `<span class="error">VIN inválido.</span> Debe tener 17 caracteres y no incluir I, O o Q.`;
+      return;
+    }
+    // Abrimos la página de CARFAX Value (sin autollenado, por políticas de la web; el usuario pega el VIN allí).
+    window.open(`https://www.carfax.com/value/`, '_blank');
+  });
+
+  // UX: pegar VIN y auto-focus millas
+  vinInput.addEventListener('change', ()=>{
+    if(isValidVIN(vinInput.value.toUpperCase().trim())) milesInput.focus();
+  });
+})();
+</script>
+</body>
+</html>
